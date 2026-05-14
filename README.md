@@ -74,6 +74,8 @@ See [pick your platform](#install) for all 20+ assistants.
 
 Then, in your AI assistant:
 
+Also works with IBM Bob.
+
 ```
 /graphify .
 ```
@@ -256,6 +258,7 @@ for example `graphify claude install --project` or `graphify codex install --pro
 
 | Platform | Install command |
 |----------|----------------|
+| Bob | `graphify install --platform bob` |
 | Claude Code (Linux/Mac) | `graphify install` |
 | Claude Code (Windows) | `graphify install` (auto-detected) or `graphify install --platform windows` |
 | CodeBuddy | `graphify install --platform codebuddy` |

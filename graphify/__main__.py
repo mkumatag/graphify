@@ -89,6 +89,8 @@ from graphify.install import (  # noqa: E402,F401
     _uninstall_kilo_plugin,
     _uninstall_opencode_plugin,
     _vscode_skill_destination,
+    bob_install,
+    bob_uninstall,
     claude_install,
     claude_uninstall,
     codebuddy_install,
@@ -880,12 +882,14 @@ def _run_cli() -> None:
         print("    --purge                 also delete graphify-out/ directory")
         print("  path \"A\" \"B\"            shortest path between two nodes in graph.json")
         print("    --graph <path>          path to graph.json (default graphify-out/graph.json)")
+        print("    --global                use global graph at ~/.graphify/global-graph.json")
         print("    --directed              force a directed search (the default;")
         print("                            the JSON 'directed' flag is NOT consulted)")
         print("    --undirected            ignore edge direction")
         print("  explain \"X\"             plain-language explanation of a node and its neighbors")
         print("    --all                   list every connection (default: the 20 most connected)")
         print("    --graph <path>          path to graph.json (default graphify-out/graph.json)")
+        print("    --global                use global graph at ~/.graphify/global-graph.json")
         print("  section \"X\"             print the text of a Markdown section (heading and subsections)")
         print("                            \"docs/api.md#X\" picks X in one file when several share it")
         print("    --max-chars N           cap on printed characters (default 8000)")
@@ -942,12 +946,14 @@ def _run_cli() -> None:
         print("                            absent options use the selected graph project's .graphifyrc")
         print("                            query_budget / query_depth. Explicit options override project values.")
         print("    --graph <path>          path to graph.json (default graphify-out/graph.json)")
+        print("    --global                use global graph at ~/.graphify/global-graph.json")
         print("  query, path and explain exit 0 with an answer, 3 when a name is ambiguous")
         print("  (the candidates are listed), 4 when no node matches")
         print("  affected \"X\"             reverse traversal to find nodes impacted by X")
         print("    --relation R            edge relation to traverse in reverse (repeatable)")
         print("    --depth N               reverse traversal depth (default 2)")
         print("    --graph <path>          path to graph.json (default graphify-out/graph.json)")
+        print("    --global                use global graph at ~/.graphify/global-graph.json")
         print("  god-nodes               list the most connected nodes (architectural hubs)")
         print("    --top N                 how many to show (default 10)")
         print("    --graph <path>          path to graph.json (default graphify-out/graph.json)")
@@ -1040,6 +1046,8 @@ def _run_cli() -> None:
         print("  gemini uninstall        remove GEMINI.md section + BeforeTool hook")
         print("  cursor install          write .cursor/rules/graphify.mdc (Cursor)")
         print("  cursor uninstall        remove .cursor/rules/graphify.mdc")
+        print("  bob install             write graphify command + ~/.bob/AGENTS.md section (Bob)")
+        print("  bob uninstall           remove graphify command + section from ~/.bob/AGENTS.md")
         print("  claude install          write graphify section to CLAUDE.md (or the AGENTS.md Claude Code reads) + PreToolUse hook")
         print("  claude uninstall        remove graphify section from CLAUDE.md + PreToolUse hook")
         print("  codebuddy install       write graphify section to CODEBUDDY.md + PreToolUse hook (CodeBuddy)")

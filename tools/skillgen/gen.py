@@ -61,6 +61,11 @@ def _v8_baseline_ref(platform_key: str) -> str:
     """The git ref for a split host's own pre-split skill body."""
     if platform_key == "claude":
         return f"{_V8_BASELINE_SHA}:graphify/skill.md"
+    if platform_key == "bob":
+        # `bob` is a post-v8 platform (no own v8 body); it is the generic
+        # agents-md host plus a headless extraction step, so amp's v8 body is its
+        # coverage baseline, same as `agents`.
+        return f"{_V8_BASELINE_SHA}:graphify/skill-amp.md"
     if platform_key == "agents":
         # `agents` is a post-v8 platform with no own v8 body — it re-homes amp's
         # agents-md body at the generic ~/.agents/skills location. Its render is
@@ -238,6 +243,13 @@ _AGENTS_MD_HOOKS: dict[str, dict[str, str]] = {
         "uninstall_block": "graphify agents uninstall  # remove the section",
         "pretooluse_note": "",
     },
+    "bob": {
+        "heading_suffix": "",
+        "host_display": "Bob",
+        "install_block": "graphify bob install",
+        "uninstall_block": "graphify bob uninstall  # remove the section",
+        "pretooluse_note": "",
+    },
 }
 # The prose file name the lean-core hooks pointer names, per hooks variant.
 _HOOKS_TARGET = {
@@ -328,6 +340,9 @@ class Platform:
     claude_md: bool = False
     hooks_variant: str = "claude-md"
     extra_sections: tuple[str, ...] = ()
+    # Prefix for the on-demand reference paths in the rendered core, for hosts that
+    # install references/ somewhere other than beside SKILL.md (default: "references/").
+    refs_prefix: str | None = None
     # monolith-only inputs
     monolith: str | None = None
     roundtrip_ref: str | None = None
@@ -366,6 +381,7 @@ def load_platforms() -> dict[str, Platform]:
             claude_md=bool(cfg.get("claude_md", False)),
             hooks_variant=cfg.get("hooks_variant", "claude-md"),
             extra_sections=tuple(cfg.get("extra_sections", [])),
+            refs_prefix=cfg.get("refs_prefix"),
             monolith=cfg.get("monolith"),
             roundtrip_ref=cfg.get("roundtrip_ref"),
         )
@@ -562,7 +578,10 @@ def _core_to_powershell(body: str) -> str:
 # Step B3's re-run hints name the agent that can write chunk files. A dispatch
 # variant whose host has no `general-purpose` agent names its own (#4494).
 _DEFAULT_WRITER_AGENT = ("general-purpose agent", '`subagent_type="general-purpose"`')
-_WRITER_AGENT = {"pi-subagents": ("the `delegate` agent", "the `delegate` agent")}
+_WRITER_AGENT = {
+    "pi-subagents": ("the `delegate` agent", "the `delegate` agent"),
+    "bob-headless": ("the headless extraction step", "the headless extraction step"),
+}
 
 
 def _render_core(platform: Platform) -> str:
@@ -605,6 +624,8 @@ def _render_core(platform: Platform) -> str:
     if "@@" in body:
         leftover = sorted(set(re.findall(r"@@\w+@@", body)))
         raise ValueError(f"unfilled core slots for '{platform.key}': {leftover}")
+    if platform.refs_prefix:
+        body = body.replace("`references/", f"`{platform.refs_prefix}")
     if platform.shell == "powershell":
         body = _core_to_powershell(body)
     return _normalise(body)

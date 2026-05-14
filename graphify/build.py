@@ -3584,7 +3584,10 @@ def build_merge(
 
 
 def prefix_graph_for_global(
-    G: nx.Graph, repo_tag: str, community_offset: int = 0
+    G: nx.Graph,
+    repo_tag: str,
+    community_offset: int = 0,
+    project_root: str | Path | None = None,
 ) -> nx.Graph:
     """Return a copy of G with all node IDs prefixed with repo_tag::.
 
@@ -3598,6 +3601,9 @@ def prefix_graph_for_global(
     numbers its communities from 0, so ids carried across a merge unchanged
     collide and the aggregated community view fuses unrelated communities
     into one meta-node (#3014). 0 (the default) leaves communities untouched.
+
+    If project_root is provided, it's added to each node's metadata so
+    AI agents can resolve relative source_file paths to absolute paths.
     """
     # External stubs (stdlib / third-party modules, #2873) are GLOBAL
     # identifiers, not repo-local: leaving their id unprefixed lets the same
@@ -3615,6 +3621,8 @@ def prefix_graph_for_global(
             continue  # global id, belongs to no single repo — no repo/local_id tag
         data["repo"] = repo_tag
         data.setdefault("local_id", node.split("::", 1)[1])
+        if project_root:
+            data["project_root"] = str(Path(project_root).resolve())
         cid = data.get("community")
         if community_offset and isinstance(cid, int):
             data["local_community"] = cid

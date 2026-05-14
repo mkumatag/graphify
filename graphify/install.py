@@ -895,6 +895,13 @@ _PLATFORM_CONFIG: dict[str, dict] = {
         "skill_dst": Path(".config") / "devin" / "skills" / "graphify" / "SKILL.md",
         "claude_md": False,
     },
+    "bob": {
+        "skill_file": "skill-bob.md",
+        "skill_dst": Path(".bob") / "commands" / "graphify.md",
+        "claude_md": False,
+        "skill_refs": "bob",
+        "skill_refs_dst": Path(".bob") / "skills" / "graphify",
+    },
 }
 # CLI-only platform aliases, resolved to a real _PLATFORM_CONFIG key before
 # dispatch. `skills` is the friendly alias for the generic `agents` platform
@@ -1073,6 +1080,9 @@ def install(platform: str = "claude", *, project: bool = False, project_dir: Pat
     if platform == "cursor":
         _cursor_install(Path("."))
         return
+    if platform == "bob":
+        bob_install(project_dir)
+        return
     # On Windows, antigravity needs the PowerShell skill, not the bash one
     if platform == "antigravity" and sys.platform == "win32":
         platform = "antigravity-windows"
@@ -1155,6 +1165,22 @@ def _print_install_usage() -> None:
           "(Claude Code project hooks only; needs --project; Bash/Glob stay advisory)")
 _CLAUDE_MD_MARKER = "## graphify"
 _CODEBUDDY_MD_MARKER = "## graphify"
+
+# BOB.md / ~/.bob/AGENTS.md section for the Bob AI assistant
+_BOB_MD_SECTION = """\
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+When the user types `/graphify`, invoke the `skill` tool with `skill: "graphify"` before doing anything else.
+
+Rules:
+- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- Dirty graphify-out/ files are expected after hooks or incremental updates; dirty graph files are not a reason to skip graphify. Only skip graphify if the task is about stale or incorrect graph output, or the user explicitly says not to use it.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+"""
 _AGENTS_MD_MARKER = "## graphify"
 _GEMINI_MD_MARKER = "## graphify"
 # Deliberately H1, not H2 like the markers above: this one anchors the SKILL
@@ -2528,6 +2554,7 @@ def uninstall_all(project_dir: Path | None = None, purge: bool = False) -> None:
     # Skill-file / config-section uninstallers. remove_user_skill=True keeps the
     # historical `graphify uninstall` behavior: global skill delete plus md/hook
     # cleanup at the project dir (#2215).
+    bob_uninstall(pd)
     claude_uninstall(pd, remove_user_skill=True)
     codebuddy_uninstall(pd, remove_user_skill=True)
     gemini_uninstall(pd, remove_user_skill=True)
@@ -2659,6 +2686,93 @@ def _strip_graphify_md_section(target: Path) -> bool:
         target.unlink()
         print(f"{target.name} was empty after removal - deleted {target.resolve()}")
     return True
+def bob_install(project_dir: Path | None = None) -> None:
+    """Install graphify command and reference files for Bob."""
+    # Copy skill file to ~/.bob/commands/graphify.md (command, not skill)
+    skill_src = Path(__file__).parent / "skill-bob.md"
+    if not skill_src.exists():
+        print("error: skill-bob.md not found in package - reinstall graphify", file=sys.stderr)
+        sys.exit(1)
+
+    skill_dst = Path.home() / ".bob" / "commands" / "graphify.md"
+    skill_dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(skill_src, skill_dst)
+    print(f"  skill installed  ->  {skill_dst}")
+
+    # Copy reference files to ~/.bob/skills/graphify/references/
+    refs_src = Path(__file__).parent / "skills" / "bob" / "references"
+    if refs_src.exists():
+        refs_dst = Path.home() / ".bob" / "skills" / "graphify" / "references"
+        refs_dst.parent.mkdir(parents=True, exist_ok=True)
+        if refs_dst.exists():
+            shutil.rmtree(refs_dst)
+        shutil.copytree(refs_src, refs_dst)
+        print(f"  references       ->  {refs_dst}")
+
+    # Write version stamp
+    version_file = Path.home() / ".bob" / "commands" / ".graphify_version"
+    version_file.write_text(__version__, encoding="utf-8")
+
+    # Write to global ~/.bob/AGENTS.md
+    global_agents = Path.home() / ".bob" / "AGENTS.md"
+    if global_agents.exists():
+        content = global_agents.read_text(encoding="utf-8")
+        if _AGENTS_MD_MARKER not in content:
+            global_agents.write_text(content.rstrip() + "\n\n" + _BOB_MD_SECTION, encoding="utf-8")
+            print(f"  AGENTS.md        ->  graphify section written to {global_agents}")
+        else:
+            print("  AGENTS.md        ->  already configured (no change)")
+    else:
+        global_agents.parent.mkdir(parents=True, exist_ok=True)
+        global_agents.write_text(_BOB_MD_SECTION, encoding="utf-8")
+        print(f"  AGENTS.md        ->  created at {global_agents}")
+
+    print()
+    print("Bob will now recognize /graphify as a command.")
+
+
+def bob_uninstall(project_dir: Path | None = None) -> None:
+    """Remove the graphify command, reference files, and section from ~/.bob/AGENTS.md."""
+    _remove_skill_file("bob")
+
+    refs_dir = Path.home() / ".bob" / "skills" / "graphify"
+    if refs_dir.exists():
+        shutil.rmtree(refs_dir)
+        print(f"  references removed  ->  {refs_dir}")
+
+    # Clean up old installation paths (for users upgrading from previous versions)
+    old_paths = [
+        Path.home() / ".bob" / "skills" / "graphify" / "SKILL.md",
+        Path.home() / ".bob" / "commands" / "graphify" / "graphify.md",
+        Path.home() / ".bob" / "commands" / ".graphify_version",
+    ]
+    for old_path in old_paths:
+        if old_path.exists():
+            if old_path.is_dir():
+                shutil.rmtree(old_path)
+            else:
+                old_path.unlink()
+            print(f"  old path removed    ->  {old_path}")
+
+    # Remove the graphify section from global ~/.bob/AGENTS.md
+    global_agents = Path.home() / ".bob" / "AGENTS.md"
+    if global_agents.exists():
+        content = global_agents.read_text(encoding="utf-8")
+        if _AGENTS_MD_MARKER in content:
+            cleaned = re.sub(
+                r"\n*## graphify\n.*?(?=\n## |\Z)",
+                "",
+                content,
+                flags=re.DOTALL,
+            ).rstrip()
+            if cleaned:
+                global_agents.write_text(cleaned + "\n", encoding="utf-8")
+                print(f"graphify section removed from {global_agents}")
+            else:
+                global_agents.unlink()
+                print(f"{global_agents} was empty after removal - deleted")
+
+
 def codebuddy_install(project_dir: Path | None = None) -> None:
     """Install the graphify skill and CODEBUDDY.md section for CodeBuddy."""
     _copy_skill_file("codebuddy", project=bool(project_dir), project_dir=project_dir)
@@ -2769,6 +2883,7 @@ _CLI_INSTALL_COMMANDS = frozenset({
     "aider",
     "amp",
     "antigravity",
+    "bob",
     "claude",
     "claw",
     "codebuddy",
@@ -2903,6 +3018,15 @@ def dispatch_install_cli(cmd: str) -> bool:
                 claude_uninstall()
         else:
             print("Usage: graphify claude [install|uninstall]", file=sys.stderr)
+            sys.exit(1)
+    elif cmd == "bob":
+        subcmd = sys.argv[2] if len(sys.argv) > 2 else ""
+        if subcmd == "install":
+            bob_install()
+        elif subcmd == "uninstall":
+            bob_uninstall()
+        else:
+            print("Usage: graphify bob [install|uninstall]", file=sys.stderr)
             sys.exit(1)
     elif cmd == "codebuddy":
         subcmd = sys.argv[2] if len(sys.argv) > 2 else ""

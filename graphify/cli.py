@@ -2199,7 +2199,7 @@ def dispatch_command(cmd: str) -> None:
             print("Usage: graphify hook [install|uninstall|status]", file=sys.stderr)
             sys.exit(1)
     elif cmd == "query":
-        _query_usage = "Usage: graphify query \"<question>\" [--dfs] [--no-doc-demotion] [--context C] [--seed X] [--no-tests] [--exclude REGEX] [--budget N] [--depth N] [--graph path]"
+        _query_usage = "Usage: graphify query \"<question>\" [--dfs] [--no-doc-demotion] [--context C] [--seed X] [--no-tests] [--exclude REGEX] [--budget N] [--depth N] [--graph path] [--global]"
         if len(sys.argv) < 3:
             print(_query_usage, file=sys.stderr)
             sys.exit(1)
@@ -2306,6 +2306,9 @@ def dispatch_command(cmd: str) -> None:
                 i += 2
             else:
                 i += 1
+        if "--global" in sys.argv[3:]:
+            from graphify.global_graph import global_path as _global_graph_path
+            graph_path = str(_global_graph_path())
         gp = Path(graph_path).resolve()
         if not gp.exists():
             print(f"error: graph file not found: {gp}", file=sys.stderr)
@@ -2421,7 +2424,7 @@ def dispatch_command(cmd: str) -> None:
             sys.exit(EXIT_NOT_FOUND)
     elif cmd == "affected":
         if len(sys.argv) < 3:
-            print("Usage: graphify affected \"<node-or-label>\" [--relation R] [--depth N] [--graph path]", file=sys.stderr)
+            print("Usage: graphify affected \"<node-or-label>\" [--relation R] [--depth N] [--graph path] [--global]", file=sys.stderr)
             sys.exit(1)
         from graphify.affected import (
             DEFAULT_AFFECTED_RELATIONS,
@@ -2464,6 +2467,9 @@ def dispatch_command(cmd: str) -> None:
                 i += 1
             else:
                 i += 1
+        if "--global" in sys.argv[3:]:
+            from graphify.global_graph import global_path as _global_graph_path
+            graph_path = str(_global_graph_path())
         gp = Path(graph_path).resolve()
         if not gp.exists():
             print(f"error: graph file not found: {gp}", file=sys.stderr)
@@ -2742,7 +2748,7 @@ def dispatch_command(cmd: str) -> None:
         if len(sys.argv) < 4:
             print(
                 'Usage: graphify path "<source>" "<target>" [--graph path] '
-                "[--directed|--undirected]",
+                "[--directed|--undirected] [--global]",
                 file=sys.stderr,
             )
             sys.exit(1)
@@ -2778,6 +2784,9 @@ def dispatch_command(cmd: str) -> None:
         # graph.json (arc order on post-#563 files, _src/_tgt markers on legacy
         # canonicalized files), so respect it unless the caller opts out.
         undirected = direction_flag == "undirected"
+        if "--global" in sys.argv[4:]:
+            from graphify.global_graph import global_path as _global_graph_path
+            graph_path = str(_global_graph_path())
         gp = Path(graph_path).resolve()
         if not gp.exists():
             print(f"error: graph file not found: {gp}", file=sys.stderr)
@@ -2931,7 +2940,7 @@ def dispatch_command(cmd: str) -> None:
         _touch_query_stamp(gp)
 
     elif cmd == "explain":
-        _explain_usage = 'Usage: graphify explain "<node>" [--all] [--graph path]'
+        _explain_usage = 'Usage: graphify explain "<node>" [--all] [--graph path] [--global]'
         if len(sys.argv) < 3:
             print(_explain_usage, file=sys.stderr)
             sys.exit(1)
@@ -2951,6 +2960,9 @@ def dispatch_command(cmd: str) -> None:
         for i, a in enumerate(args):
             if a == "--graph" and i + 1 < len(args):
                 graph_path = args[i + 1]
+        if "--global" in sys.argv[3:]:
+            from graphify.global_graph import global_path as _global_graph_path
+            graph_path = str(_global_graph_path())
         gp = Path(graph_path).resolve()
         G = _load_cli_graph(gp)
         nid, refusal = _resolve_single_node(G, label)
